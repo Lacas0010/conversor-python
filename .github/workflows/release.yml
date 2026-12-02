@@ -1,0 +1,38 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag da release (ex: v1.0.0)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  create-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          name: "Conversor Universal ${{ inputs.tag || github.ref_name }}"
+          generate_release_notes: true
+          body: |
+            ## Conversor Universal ${{ inputs.tag || github.ref_name }}
+
+            Novidades incluídas nesta versão:
+            - Sistema de **Auto-Updater** integrado lendo diretamente a aba **Releases** do GitHub (`Lacas0010/conversor-python`).
+            - Sanitização automática de nomes de tags XML na conversão de planilhas e dados (corrigindo erro com colunas como `CPF/CNPJ`).
+            - Easter Eggs offline **DOOM (1993)** (`iddqd`) e **DOOM II (1994)** (`idkfa`).

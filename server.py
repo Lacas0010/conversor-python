@@ -29,6 +29,10 @@ from conversor_motor import (
     censurar_pdf, extrair_paginas_pdf, reparar_pdf, assinar_pdf,
     fatiar_pdf_por_tamanho, renomear_em_lote, juntar_docx
 )
+from auto_updater import (
+    APP_VERSION, GITHUB_REPO,
+    verificar_atualizacao, iniciar_atualizacao, obter_status_atualizacao
+)
 
 # --- CONFIGURAÇÃO FFMPEG PARA O PYINSTALLER ---
 # No início do server.py, defina isso:
@@ -582,6 +586,30 @@ async def preview_office_file(file: UploadFile = File(...)):
             
     except Exception as e:
         return JSONResponse({"error": f"Erro ao gerar preview: {str(e)}"}, status_code=500)
+
+@app.get("/api/version")
+async def get_app_version():
+    return JSONResponse({
+        "version": APP_VERSION,
+        "repo": GITHUB_REPO,
+        "is_frozen": getattr(sys, "frozen", False),
+    })
+
+@app.get("/api/update/check")
+async def check_for_updates():
+    loop = asyncio.get_running_loop()
+    info = await loop.run_in_executor(None, verificar_atualizacao)
+    return JSONResponse(info)
+
+@app.post("/api/update/install")
+async def install_update():
+    resultado = iniciar_atualizacao()
+    status_code = 200 if resultado.get("started") else 400
+    return JSONResponse(resultado, status_code=status_code)
+
+@app.get("/api/update/status")
+async def get_update_status():
+    return JSONResponse(obter_status_atualizacao())
 
 def start_browser():
     # Aguarda 1.5 segundos para garantir que o FastAPI esteja totalmente inicializado

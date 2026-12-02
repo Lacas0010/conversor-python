@@ -23,6 +23,7 @@ Funciona como um verdadeiro **canivete suíço para arquivos**, executando tudo 
 - **🛡️ Película Anti-Iframe:** Camada protetora para permitir operações fluidas de arrastar e soltar (*Drag & Drop*) mesmo sobre visualizadores incorporados.
 - **🔌 Logs em Tempo Real:** Conexão contínua via **WebSocket** que transmite logs do backend diretamente para o console do terminal web.
 - **❤️ Encerramento Inteligente (Heartbeat):** Monitoramento de ciclo de vida via WebSocket. Ao fechar a aba do navegador, o servidor finaliza o processo local automaticamente para poupar memória.
+- **🔄 Auto-Updater via GitHub Releases:** Verificação automática e sob demanda de novas versões diretamente na aba Releases do GitHub, com download e atualização integrada do executável.
 - **💀 Easter Egg Retro (DOOM & DOOM II):** Emulador DOSBox WebAssembly integrado totalmente offline. Digite `iddqd` na interface para jogar o clássico DOOM (1993) ou `idkfa` para abrir o lendário **DOOM II: Hell on Earth (1994)** em janela flutuante com som e suporte a teclado.
 
 ---

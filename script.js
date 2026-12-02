@@ -1312,3 +1312,263 @@ connectHeartbeat();
     if (doomBackdrop) doomBackdrop.addEventListener("click", fecharDoom);
     if (doomMaximizeBtn) doomMaximizeBtn.addEventListener("click", toggleMaximize);
 })();
+
+// =========================================
+// AUTO-UPDATER (GITHUB RELEASES)
+// =========================================
+
+(function initAutoUpdater() {
+    const headerBtn = document.getElementById("update-header-btn");
+    const headerVersionText = document.getElementById("header-version-text");
+    const updateBadgeDot = document.getElementById("update-badge-dot");
+    const settingsVersionEl = document.getElementById("settings-current-version");
+    const settingsStatusEl = document.getElementById("settings-update-status");
+    const btnCheckUpdates = document.getElementById("btn-check-updates");
+
+    const updateModal = document.getElementById("update-modal");
+    const updateBackdrop = document.getElementById("update-modal-backdrop");
+    const closeUpdateBtn = document.getElementById("close-update-modal-btn");
+    const currentVerEl = document.getElementById("update-current-ver");
+    const latestVerEl = document.getElementById("update-latest-ver");
+    const summaryTextEl = document.getElementById("update-summary-text");
+    const releaseNotesEl = document.getElementById("update-release-notes");
+    const progressWrapEl = document.getElementById("update-progress-wrap");
+    const progressBarEl = document.getElementById("update-progress-bar");
+    const progressTextEl = document.getElementById("update-progress-text");
+    const githubLinkEl = document.getElementById("update-github-link");
+    const btnInstallUpdate = document.getElementById("btn-install-update");
+
+    let lastCheckInfo = null;
+    let statusPollTimer = null;
+    let reconnectTimer = null;
+
+    function formatMB(bytes) {
+        if (!bytes || bytes <= 0) return "0 MB";
+        return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    function setVersionLabels(version) {
+        const label = `v${version}`;
+        if (headerVersionText) headerVersionText.textContent = label;
+        if (settingsVersionEl) settingsVersionEl.textContent = label;
+        if (currentVerEl) currentVerEl.textContent = label;
+    }
+
+    function openUpdateModal() {
+        if (!updateModal) return;
+        updateModal.classList.remove("hidden");
+    }
+
+    function closeUpdateModal() {
+        if (!updateModal) return;
+        updateModal.classList.add("hidden");
+    }
+
+    function applyCheckInfoToUI(info) {
+        lastCheckInfo = info;
+        if (!info) return;
+
+        setVersionLabels(info.current_version || "1.0.0");
+
+        if (latestVerEl) {
+            latestVerEl.textContent = `v${info.latest_version || info.current_version || "1.0.0"}`;
+        }
+        if (githubLinkEl && info.release_url) {
+            githubLinkEl.href = info.release_url;
+        }
+        if (releaseNotesEl) {
+            releaseNotesEl.textContent = info.release_notes || "Sem notas adicionais para esta versão.";
+        }
+
+        if (info.update_available) {
+            if (headerBtn) {
+                headerBtn.classList.add("has-update");
+                headerBtn.title = `Nova versão v${info.latest_version} disponível! Clique para atualizar.`;
+            }
+            if (updateBadgeDot) updateBadgeDot.classList.remove("hidden");
+            if (settingsStatusEl) {
+                settingsStatusEl.textContent = `Nova versão v${info.latest_version} disponível!`;
+            }
+            if (summaryTextEl) {
+                const sizeText = info.asset_size ? ` (${formatMB(info.asset_size)})` : "";
+                summaryTextEl.textContent = info.can_auto_install
+                    ? `A release ${info.release_name} está pronta para download e atualização automática${sizeText}.`
+                    : `A release ${info.release_name} está disponível no GitHub Releases.`;
+            }
+            if (btnInstallUpdate) {
+                btnInstallUpdate.classList.remove("hidden");
+                btnInstallUpdate.disabled = false;
+                btnInstallUpdate.innerHTML = info.can_auto_install
+                    ? '<span class="material-symbols-outlined" style="font-size: 18px;">download</span> Baixar e Atualizar Agora'
+                    : '<span class="material-symbols-outlined" style="font-size: 18px;">open_in_new</span> Baixar no GitHub';
+            }
+        } else {
+            if (headerBtn) headerBtn.classList.remove("has-update");
+            if (updateBadgeDot) updateBadgeDot.classList.add("hidden");
+            if (settingsStatusEl) {
+                settingsStatusEl.textContent = info.message || "Sistema atualizado.";
+            }
+            if (summaryTextEl) {
+                summaryTextEl.textContent = info.message || "Você já está usando a versão mais recente.";
+            }
+            if (btnInstallUpdate) {
+                btnInstallUpdate.classList.add("hidden");
+            }
+        }
+    }
+
+    async function checkUpdates({ silent = true, openModalOnResult = false } = {}) {
+        if (btnCheckUpdates && !silent) {
+            btnCheckUpdates.disabled = true;
+            btnCheckUpdates.textContent = "Verificando...";
+        }
+        if (!silent && settingsStatusEl) {
+            settingsStatusEl.textContent = "Consultando GitHub Releases...";
+        }
+
+        try {
+            const resp = await fetch("/api/update/check");
+            const info = await resp.json();
+            applyCheckInfoToUI(info);
+
+            if (info.update_available && silent) {
+                const notifiedKey = `updater_notified_v${info.latest_version}`;
+                if (!sessionStorage.getItem(notifiedKey)) {
+                    sessionStorage.setItem(notifiedKey, "1");
+                    openUpdateModal();
+                }
+            } else if (openModalOnResult) {
+                openUpdateModal();
+            }
+        } catch (err) {
+            if (!silent && settingsStatusEl) {
+                settingsStatusEl.textContent = "Não foi possível verificar atualizações (offline).";
+            }
+        } finally {
+            if (btnCheckUpdates && !silent) {
+                btnCheckUpdates.disabled = false;
+                btnCheckUpdates.innerHTML = '<span class="material-symbols-outlined" style="font-size: 18px;">system_update_alt</span> Verificar Atualizações';
+            }
+        }
+    }
+
+    function waitForServerRestart() {
+        if (reconnectTimer) return;
+        reconnectTimer = setInterval(async () => {
+            try {
+                const resp = await fetch("/api/version", { cache: "no-store" });
+                if (resp.ok) {
+                    clearInterval(reconnectTimer);
+                    reconnectTimer = null;
+                    window.location.reload();
+                }
+            } catch (_) {
+                // Servidor ainda reiniciando
+            }
+        }, 2000);
+    }
+
+    function startStatusPolling() {
+        if (statusPollTimer) clearInterval(statusPollTimer);
+        statusPollTimer = setInterval(async () => {
+            try {
+                const resp = await fetch("/api/update/status", { cache: "no-store" });
+                const state = await resp.json();
+
+                if (progressWrapEl) progressWrapEl.classList.remove("hidden");
+                if (progressBarEl) progressBarEl.style.width = `${state.percent || 0}%`;
+
+                if (state.status === "downloading") {
+                    const total = state.total_bytes ? ` de ${formatMB(state.total_bytes)}` : "";
+                    if (progressTextEl) {
+                        progressTextEl.textContent = `Baixando: ${formatMB(state.downloaded_bytes)}${total} (${state.percent || 0}%)`;
+                    }
+                } else if (state.status === "installing") {
+                    if (progressTextEl) progressTextEl.textContent = state.message || "Preparando instalação...";
+                } else if (state.status === "restarting") {
+                    clearInterval(statusPollTimer);
+                    statusPollTimer = null;
+                    if (progressBarEl) progressBarEl.style.width = "100%";
+                    if (progressTextEl) {
+                        progressTextEl.textContent = "Aplicando atualização e reiniciando o aplicativo... Aguarde.";
+                    }
+                    waitForServerRestart();
+                } else if (state.status === "error") {
+                    clearInterval(statusPollTimer);
+                    statusPollTimer = null;
+                    if (progressTextEl) progressTextEl.textContent = state.message || "Erro na atualização.";
+                    if (btnInstallUpdate) btnInstallUpdate.disabled = false;
+                }
+            } catch (_) {
+                // Caso o servidor já tenha encerrado para reiniciar, aguarda o retorno
+                clearInterval(statusPollTimer);
+                statusPollTimer = null;
+                if (progressTextEl) {
+                    progressTextEl.textContent = "Reiniciando o aplicativo... Reconectando automaticamente.";
+                }
+                waitForServerRestart();
+            }
+        }, 500);
+    }
+
+    async function handleInstallClick() {
+        if (!lastCheckInfo || !lastCheckInfo.update_available) return;
+
+        if (!lastCheckInfo.can_auto_install) {
+            window.open(lastCheckInfo.release_url || "https://github.com/Lacas0010/conversor-python/releases", "_blank", "noopener,noreferrer");
+            return;
+        }
+
+        if (btnInstallUpdate) btnInstallUpdate.disabled = true;
+        if (progressWrapEl) progressWrapEl.classList.remove("hidden");
+        if (progressBarEl) progressBarEl.style.width = "0%";
+        if (progressTextEl) progressTextEl.textContent = "Iniciando download...";
+
+        try {
+            const resp = await fetch("/api/update/install", { method: "POST" });
+            const result = await resp.json();
+            if (!resp.ok || !result.started) {
+                if (progressTextEl) progressTextEl.textContent = result.message || "Não foi possível iniciar a atualização.";
+                if (btnInstallUpdate) btnInstallUpdate.disabled = false;
+                return;
+            }
+            startStatusPolling();
+        } catch (err) {
+            if (progressTextEl) progressTextEl.textContent = "Erro de comunicação ao iniciar atualização.";
+            if (btnInstallUpdate) btnInstallUpdate.disabled = false;
+        }
+    }
+
+    if (headerBtn) {
+        headerBtn.addEventListener("click", () => {
+            if (lastCheckInfo) {
+                applyCheckInfoToUI(lastCheckInfo);
+                openUpdateModal();
+            } else {
+                checkUpdates({ silent: false, openModalOnResult: true });
+            }
+        });
+    }
+
+    if (btnCheckUpdates) {
+        btnCheckUpdates.addEventListener("click", () => {
+            checkUpdates({ silent: false, openModalOnResult: true });
+        });
+    }
+
+    if (btnInstallUpdate) btnInstallUpdate.addEventListener("click", handleInstallClick);
+    if (closeUpdateBtn) closeUpdateBtn.addEventListener("click", closeUpdateModal);
+    if (updateBackdrop) updateBackdrop.addEventListener("click", closeUpdateModal);
+
+    // Carrega a versão inicial e faz verificação silenciosa após 3 segundos
+    fetch("/api/version")
+        .then((r) => r.json())
+        .then((data) => {
+            if (data && data.version) setVersionLabels(data.version);
+        })
+        .catch(() => {});
+
+    setTimeout(() => {
+        checkUpdates({ silent: true, openModalOnResult: false });
+    }, 3000);
+})();

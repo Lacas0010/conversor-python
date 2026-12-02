@@ -38,6 +38,10 @@
                 <button class="nav-tab" data-target="view-help">Ajuda</button>
             </div>
             <div class="top-bar-right">
+                <button type="button" id="update-header-btn" class="version-pill" title="Versão do aplicativo / Verificar atualizações">
+                    <span id="header-version-text">v1.0.0</span>
+                    <span id="update-badge-dot" class="update-dot hidden" aria-hidden="true"></span>
+                </button>
                 <span title="100% Offline" class="material-symbols-outlined"
                     style="color: #34d399; text-shadow: 0 0 16px rgba(52, 211, 153, 0.5);">offline_bolt</span>
                 <button class="icon-btn" id="theme-toggle" title="Alternar Tema"
@@ -400,7 +404,7 @@
                             <md-switch id="sound-alert-switch"></md-switch>
                         </div>
 
-                        <div class="settings-row" style="border-bottom: none;">
+                        <div class="settings-row">
                             <div class="settings-info">
                                 <div class="settings-title">Exibir Log de Conversão em Tempo Real</div>
                                 <div class="settings-desc">Abre um terminal que mostra os processos do motor em tempo
@@ -408,12 +412,82 @@
                             </div>
                             <md-switch id="toggle-terminal"></md-switch>
                         </div>
+
+                        <div class="settings-row" style="border-bottom: none;">
+                            <div class="settings-info">
+                                <div class="settings-title">Atualizações (GitHub Releases)</div>
+                                <div class="settings-desc">
+                                    Versão instalada: <strong id="settings-current-version">v1.0.0</strong> •
+                                    <span id="settings-update-status">Clique para verificar novas versões.</span>
+                                    <a href="https://github.com/Lacas0010/conversor-python/releases" target="_blank" rel="noopener noreferrer" class="update-inline-link">Abrir Releases</a>
+                                </div>
+                            </div>
+                            <button type="button" id="btn-check-updates" class="update-btn-secondary">
+                                <span class="material-symbols-outlined" style="font-size: 18px;">system_update_alt</span>
+                                Verificar Atualizações
+                            </button>
+                        </div>
                     </div>
                 </section>
 
             </div>
         </div>
 
+    </div>
+
+    <!-- =========================================
+         MODAL DE AUTO-ATUALIZAÇÃO (GITHUB RELEASES)
+         ========================================= -->
+    <div id="update-modal" class="update-modal hidden" role="dialog" aria-modal="true" aria-labelledby="update-modal-title">
+        <div class="update-backdrop" id="update-modal-backdrop"></div>
+        <div class="update-window">
+            <div class="update-header">
+                <div class="update-header-left">
+                    <span class="material-symbols-outlined" style="color: var(--md-sys-color-primary);">system_update</span>
+                    <span id="update-modal-title" class="update-title">Atualização do Conversor Universal</span>
+                </div>
+                <button type="button" id="close-update-modal-btn" class="update-close-btn" title="Fechar">
+                    <span class="material-symbols-outlined">close</span>
+                </button>
+            </div>
+            <div class="update-body">
+                <div class="update-versions-bar">
+                    <div class="update-ver-chip">
+                        <span class="update-ver-label">Versão Atual</span>
+                        <strong id="update-current-ver">v1.0.0</strong>
+                    </div>
+                    <span class="material-symbols-outlined update-arrow">arrow_forward</span>
+                    <div class="update-ver-chip is-latest">
+                        <span class="update-ver-label">Nova Versão</span>
+                        <strong id="update-latest-ver">v1.0.0</strong>
+                    </div>
+                </div>
+
+                <div id="update-summary-text" class="update-summary-text">
+                    Consultando informações da release...
+                </div>
+
+                <div class="update-notes-label">Notas da Release</div>
+                <pre id="update-release-notes" class="update-notes-box">Nenhuma nota informada.</pre>
+
+                <div id="update-progress-wrap" class="update-progress-wrap hidden">
+                    <div class="update-progress-track">
+                        <div id="update-progress-bar" class="update-progress-fill" style="width: 0%;"></div>
+                    </div>
+                    <div id="update-progress-text" class="update-progress-text">Preparando download...</div>
+                </div>
+            </div>
+            <div class="update-footer">
+                <a id="update-github-link" href="https://github.com/Lacas0010/conversor-python/releases" target="_blank" rel="noopener noreferrer" class="update-btn-secondary">
+                    <span class="material-symbols-outlined" style="font-size: 18px;">open_in_new</span>
+                    Ver no GitHub
+                </a>
+                <button type="button" id="btn-install-update" class="update-btn-primary">
+                    <span class="material-symbols-outlined" style="font-size: 18px;">download</span>
+                    Baixar e Atualizar Agora
+                </button>
+            </div>
+        </div>
     </div>
 
     <!-- =========================================

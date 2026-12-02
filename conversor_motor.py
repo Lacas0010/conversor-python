@@ -1,7 +1,9 @@
 import os
+import re
 import sys
 import shutil
 import subprocess
+import unicodedata
 import zipfile
 import sqlite3
 import json
@@ -157,14 +159,49 @@ def xml_para_dict_recursivo(element) -> Dict:
             return text
     return result if result else ""
 
+def sanitizar_nome_tag_xml(nome) -> str:
+    """Converte um nome arbitrário de coluna/chave em um nome de tag XML válido."""
+    if isinstance(nome, tuple):
+        partes = [str(p) for p in nome if p is not None and not (isinstance(p, float) and p != p) and str(p).strip()]
+        texto = "_".join(partes)
+    elif nome is None or (isinstance(nome, float) and nome != nome):
+        return "col"
+    else:
+        texto = str(nome)
+
+    texto = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode("ascii")
+    texto = re.sub(r"[^A-Za-z0-9_-]", "_", texto)
+    texto = re.sub(r"_+", "_", texto).strip("_-")
+
+    if not texto:
+        return "col"
+    if not texto[0].isalpha():
+        texto = f"col_{texto}"
+    return texto
+
+def sanitizar_colunas_xml(colunas) -> List[str]:
+    """Sanitiza uma sequência de nomes de colunas garantindo unicidade para XML."""
+    vistos = set()
+    resultado = []
+    for col in colunas:
+        base = sanitizar_nome_tag_xml(col)
+        candidato = base
+        contador = 2
+        while candidato in vistos:
+            candidato = f"{base}_{contador}"
+            contador += 1
+        vistos.add(candidato)
+        resultado.append(candidato)
+    return resultado
+
 # Helper para converter dicionário em elemento XML recursivamente
 def dict_para_xml_recursivo(tag: str, d) -> subprocess.Popen:
     import xml.etree.ElementTree as ET
-    elem = ET.Element(tag)
+    elem = ET.Element(sanitizar_nome_tag_xml(tag))
     if isinstance(d, dict):
         for k, v in d.items():
             if k.startswith('@'):
-                elem.set(k[1:], str(v))
+                elem.set(sanitizar_nome_tag_xml(k[1:]), str(v))
             elif k == '#text':
                 elem.text = str(v)
             elif isinstance(v, list):
@@ -307,7 +344,9 @@ def converter_dados(origem: str, destino: str, delimitador: str = ";") -> None:
         elif ext_destino == ".json":
             df.to_json(destino, orient="records", indent=4, force_ascii=False)
         elif ext_destino == ".xml":
-            df.to_xml(destino, index=False)
+            df_xml = df.copy()
+            df_xml.columns = sanitizar_colunas_xml(df_xml.columns)
+            df_xml.to_xml(destino, index=False)
         elif ext_destino == ".yaml":
             try:
                 import yaml
